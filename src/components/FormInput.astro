@@ -35,7 +35,7 @@ const tiles = variant === 'tiles';
       <span>{field.label}{field.required && ' *'}</span>
     </label> : <>
       <label for={id}>{field.label}{field.required && ' *'}</label>
-      {choice && <select id={id} name={name} multiple={multiple} required={field.required} aria-describedby={field.helpText ? `${id}-help` : undefined}>
+      {choice && <select id={id} name={name} multiple={multiple || undefined} required={field.required} aria-describedby={field.helpText ? `${id}-help` : undefined}>
         {!multiple && <option value="">{field.placeholder ?? ''}</option>}
         {options.map(option => <option value={option.name} selected={values.includes(option.name)}>{option.label}</option>)}
       </select>}
