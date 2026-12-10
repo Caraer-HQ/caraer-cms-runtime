@@ -158,3 +158,21 @@ test('uses a distinct host-only cookie for the HTTP loopback pilot', async ({ mo
   assert.equal((await app.request('/private/local' + asset, { headers }, publicOrigin)).status, 200);
   assert.equal((await app.request('/private/beta' + asset, { headers }, publicOrigin)).status, 403);
 });
+
+test('does not follow a redirect from the access endpoint', async ({ mock }) => {
+  const authorize = mock.method(globalThis, 'fetch', async (_url, init) => {
+    assert.equal(init.redirect, 'manual');
+    return new Response(null, {
+      status: 302,
+      headers: { Location: 'https://other.example.test/receive' },
+    });
+  });
+  const result = await worker.fetch(new Request(origin + '/module-assets/session', {
+    method: 'POST',
+    headers: { Origin: origin },
+    body: JSON.stringify({ ticket: 'staging.signed' }),
+  }), { PILOT_ORIGIN: origin, API_ORIGIN: 'https://api.example.test' });
+  assert.equal(result.status, 403);
+  assert.equal(result.headers.get('Set-Cookie'), null);
+  assert.equal(authorize.mock.callCount(), 1);
+});

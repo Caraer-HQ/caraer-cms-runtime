@@ -74,7 +74,7 @@ async function permitted(env, ticket, origin, key) {
       method: "POST",
       body: JSON.stringify({ ticket, origin, key }),
       headers: { "Content-Type": "application/json" },
-      redirect: "error",
+      redirect: "manual",
       cache: "no-store",
     });
     return result.status === 204;
@@ -109,7 +109,7 @@ async function publicAsset(request, env, key) {
       method: "POST",
       body: JSON.stringify({ key }),
       headers: { "Content-Type": "application/json" },
-      redirect: "error",
+      redirect: "manual",
       cache: "no-store",
     });
     if (allowed.status !== 204) return response(404, null, headers);
