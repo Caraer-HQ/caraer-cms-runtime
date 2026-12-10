@@ -1,0 +1,7 @@
+---
+const { fields } = Astro.props;
+---
+<article class:list={['example', { titled: !!fields.title }]}>
+  {fields.title && <strong>{fields.title}</strong>}
+</article>
+<style>.example { display: block; }</style>

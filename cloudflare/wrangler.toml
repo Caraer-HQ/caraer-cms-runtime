@@ -1,0 +1,8 @@
+name = "caraer-module-assets-staging"
+main = "module-assets.mjs"
+compatibility_date = "2026-12-10"
+workers_dev = false
+
+[[r2_buckets]]
+binding = "ARTIFACTS"
+bucket_name = "caraer-module-artifacts-staging"

@@ -50,5 +50,16 @@
     "astro": {
       "optional": true
     }
+  },
+  "scripts": {
+    "test:react-build": "node --test test/react-build.test.mjs"
+  },
+  "devDependencies": {
+    "@astrojs/compiler": "2.13.1",
+    "entities": "4.5.0",
+    "esbuild": "0.28.2",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "typescript": "5.9.3"
   }
 }
