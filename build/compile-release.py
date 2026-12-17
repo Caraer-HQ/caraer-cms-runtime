@@ -60,6 +60,13 @@ def compile_release(archive, output):
             "npm_config_ignore_scripts": "true",
         }
         metadata = json.loads((root / "package.json").read_text())
+        # Pure website updates should never require browser dependencies or a rebuild.
+        modules = metadata.get("caraer", {}).get("modules", [])
+        if modules and all(row.get("kind") not in ("preview","dashboard") for row in modules):
+            output.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(archive, output / "package.tgz")
+            write_receipt(archive, output, {})
+            return
         dependencies = metadata.get("dependencies", {})
         if dependencies and os.environ.get("CARAER_CMS_REACT_OFFLINE") == "1":
             raise ValueError("This offline pilot builder accepts packages without npm dependencies.")
@@ -74,7 +81,8 @@ def compile_release(archive, output):
                    for spec in project.get(section, {}).values()):
                 raise ValueError("Module build dependencies must resolve from an approved registry.")
             lock = dependency_lock.read_text()
-            if re.search(r"(?:tarball|repo|repository)\s*:|(?:git\+|file:|link:|workspace:|https?://)", lock):
+            # Match protocols, not pnpm's excludeLinksFromLockfile setting.
+            if re.search(r"(?:tarball|repo|repository)\s*:|(?:git\+|(?<![a-zA-Z])file:|link:|workspace:|https?://)", lock):
                 raise ValueError("Module lockfiles must use registry packages and integrity hashes.")
             if any(project.get("dependencies", {}).get(name) != version for name, version in dependencies.items()):
                 raise ValueError("Module dependencies do not match the app lockfile importer.")
@@ -95,11 +103,15 @@ def compile_release(archive, output):
         npm_receipt = json.loads(run(["npm", "pack", "--ignore-scripts", "--json",
                                      "--pack-destination", str(output)], root, env))
         (output / npm_receipt[0]["filename"]).rename(output / "package.tgz")
-        (output / "react-artifacts.json").write_text(json.dumps({
-            "sourceSha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
-            "builder": "caraer-react-build/1",
-            "artifacts": artifacts,
-        }, separators=(",", ":"), sort_keys=True))
+        write_receipt(archive, output, artifacts)
+
+
+def write_receipt(archive, output, artifacts):
+    (output / "react-artifacts.json").write_text(json.dumps({
+        "sourceSha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "builder": "caraer-react-build/1",
+        "artifacts": artifacts,
+    }, separators=(",", ":"), sort_keys=True))
 
 
 if __name__ == "__main__":

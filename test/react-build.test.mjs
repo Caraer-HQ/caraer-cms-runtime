@@ -68,3 +68,50 @@ test('builds Detail and Flip Detail from the existing studio sources', { skip: !
     assert.equal(artifact.styles.length, 1);
   }
 });
+
+test('an existing Astro module with generic JSON and TSX helpers remains runtime 1 on update', async () => {
+  const { buildReactPackage } = await import('../build/package-react.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'legacy-update-'));
+  const module = join(root, 'modules/example');
+  await mkdir(module, { recursive: true });
+  const astro = await readFile(join(app, 'src/app/modules/example/example.astro'), 'utf8');
+  await writeFile(join(module, 'index.astro'), astro);
+  await writeFile(join(module, 'module.json'), '{"render":"legacy"}');
+  await writeFile(join(module, 'module.tsx'), 'export const helper = 5;');
+  const manifest = { name: 'existing', version: '1.3.3',
+    exports: {'./modules/example/index.astro':'./modules/example/index.astro'},
+    caraer: {modules:[{name:'example',kind:'preview'}]} };
+  await writeFile(join(root, 'package.json'), JSON.stringify(manifest));
+  const { example } = await buildReactPackage(root);
+  assert.equal(example.runtimeVersion, 1);
+  assert.equal(await readFile(join(module, 'index.astro'), 'utf8'), astro);
+  const result = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+  assert.equal(result.exports['./modules/example/index.astro'], manifest.exports['./modules/example/index.astro']);
+  const { createComponent } = await import(pathToFileURL(join(module,example.entry.path)).href);
+  assert.match(renderToStaticMarkup(React.createElement(createComponent(React),{fields:{title:'still works'}})), /still works/);
+});
+
+test('a mixed push preserves server-side Astro alongside old and new previews', async () => {
+  const { buildReactPackage } = await import('../build/package-react.mjs');
+  const root = await mkdtemp(join(tmpdir(), 'mixed-catalog-'));
+  const modules = [{name:'banner',kind:'header'},{name:'pill',kind:'preview'},{name:'insights',kind:'preview'}];
+  const exports = {};
+  const serverOnly = '<script>customElement()</script>';
+  for (const {name,kind} of modules) {
+    const dir = join(root, 'modules', name);
+    await mkdir(dir,{recursive:true});
+    const entry = './modules/'+name+'/index.astro';
+    exports[entry] = entry;
+    await writeFile(join(dir, 'index.astro'),kind==='header'?serverOnly:'<span>Preview</span>');
+  }
+  await writeFile(join(root,'modules/insights/module.tsx'),
+    'import {Card} from "@caraer/module-sdk"; export default <Card/>');
+  await writeFile(join(root,'package.json'),JSON.stringify({name:'existing',version:'2.0.0',exports,caraer:{modules}}));
+  const output = await buildReactPackage(root);
+  assert.deepEqual(Object.keys(output).sort(),['insights','pill']);
+  assert.equal(output.pill.runtimeVersion,1);
+  assert.equal(output.insights.definition.mode,'native');
+  assert.equal(await readFile(join(root,'modules/banner/index.astro'),'utf8'),serverOnly);
+  const manifest = JSON.parse(await readFile(join(root,'package.json'),'utf8'));
+  for (const path of Object.keys(exports)) assert.equal(manifest.exports[path],path);
+});

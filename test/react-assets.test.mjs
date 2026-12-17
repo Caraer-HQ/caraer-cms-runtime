@@ -21,7 +21,9 @@ function fixture(mock) {
     const allowed = url.pathname.endsWith('/react-module-public-access')
       ? approved && body.key === key
       : active && (
-        body.origin === local ? body.ticket === 'local.signed'
+        body.origin === "tauri://localhost" ? body.ticket === "ios.signed"
+          : body.origin === "http://tauri.localhost" ? body.ticket === "android.signed"
+          : body.origin === local ? body.ticket === 'local.signed'
           : [origin, 'https://beta.caraer.com'].includes(body.origin) && body.ticket === 'staging.signed'
       ) && (body.key == null || body.key === key);
     return new Response(null, { status: allowed ? 204 : 403 });
@@ -175,4 +177,31 @@ test('does not follow a redirect from the access endpoint', async ({ mock }) => 
   assert.equal(result.status, 403);
   assert.equal(result.headers.get('Set-Cookie'), null);
   assert.equal(authorize.mock.callCount(), 1);
+});
+
+test('mobile uses an origin-bound ticket and rechecks the installed release on every read', async ({mock}) => {
+  const app = fixture(mock);
+  const path = '/private/mobile' + asset;
+  await app.request('/internal/module-assets/' + key, {
+    method: 'PUT', body: served, headers: {Authorization:'Bearer staging-fixture', 'X-Artifact-Sha256':digest}
+  });
+  const get = (Origin, token, url = path) => app.request(url, {
+    headers:{Origin, Authorization:'Bearer '+token, Cookie:'__Secure-caraer-react-assets=staging.signed'}
+  }, publicOrigin);
+  const ios = 'tauri://localhost', android = 'http://tauri.localhost';
+  assert.equal((await get(ios,'android.signed')).status, 403);
+  assert.equal((await get(local,'local.signed')).status, 403);
+  assert.equal((await get(android,'')).status, 403);
+  assert.equal((await get(ios,'ios.signed', path.replace('/preview/', '/other/'))).status,403);
+  assert.equal(app.reads(),0);
+  for (const [origin,ticket] of [[ios,'ios.signed'],[android,'android.signed']]){
+    const result=await get(origin,ticket);
+    assert.equal(result.status,200);
+    assert.equal(result.headers.has('Set-Cookie'),false);
+    assert.equal(result.headers.get('Cache-Control'),'private, no-store');
+    assert.equal(await result.text(), served.toString());
+  }
+  app.revoke();
+  assert.equal((await get(ios,'ios.signed')).status,403);
+  assert.equal(app.reads(),2);
 });
