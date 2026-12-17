@@ -165,6 +165,7 @@ export const MODULE_KINDS = [
   "form",
   "page",
   "preview",
+  "dashboard",
   "header",
   "footer",
   "cookie_banner",

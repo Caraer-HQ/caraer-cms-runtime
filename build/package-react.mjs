@@ -3,6 +3,7 @@ import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MODULE_KINDS } from '../src/contract.ts';
+import { packageModule, usesModuleSdk } from './module-sdk/compiler.mjs';
 import { buildReactModule } from './react.mjs';
 
 export async function buildReactPackage(directory) {
@@ -44,7 +45,13 @@ export async function buildReactPackage(directory) {
       throw new Error(`Module ${name} must use a regular Astro entry file.`);
     }
 
-    const artifact = await buildReactModule({
+    // Website entries retain their original Astro exports and may use server-only APIs.
+    if (kind !== 'preview' && kind !== 'dashboard') continue;
+    const entries = await readdir(output);
+    const sdk = entries.includes('module.tsx')
+      && usesModuleSdk(await readFile(join(output, 'module.tsx'), 'utf8'));
+    if (kind==='dashboard' && !sdk) throw new Error('Dashboard modules require an SDK entry.');
+    const artifact = sdk ? await packageModule(output, kind) : await buildReactModule({
       root, entry, name, kind, output, identity: `${metadata.name}@${metadata.version}/${name}`,
     });
     artifacts[name] = artifact;

@@ -10,7 +10,7 @@ to the caller outside the job.
 The build runs no app or dependency lifecycle scripts. Browser npm dependencies
 need a frozen pnpm lockfile and are checked against the public npm registry.
 The build emits the existing Astro package with additional React entry exports,
-a separate browser bundle for every module, and a receipt including content
+a separate browser bundle for each record preview, and a receipt including content
 hashes. The platform publishes the outputs as one catalogue release.
 
 Portable Astro supports props, TypeScript frontmatter, nested Astro components,
@@ -97,3 +97,13 @@ after rollout approval. Configure `PUBLIC_ORIGIN` on that Worker and
 approves a specific release receipt, and public delivery requires that receipt
 plus an active marketplace listing. A workspace pin remains separate from the
 website's accepted Astro package version.
+
+## Upgrading a catalogue
+
+Ordinary app pushes retain the website's Astro sources and exports. Website-only packages
+pass through unchanged. In a mixed release the builder compiles all record previews,
+including existing Astro previews without an SDK import. Static SDK layouts use the
+host renderer. Other SDK previews use the isolated renderer. An incomplete receipt
+blocks publication before catalog replacement. Deploy the matching builder and
+backend together before enabling a new pilot. Refresh the isolated Button snapshot
+with `node build/export-module-ui.mjs <frontend-checkout>` when the design system changes.

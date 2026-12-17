@@ -125,6 +125,19 @@ async function publicAsset(request, env, key) {
   });
 }
 
+// Native clients have no same-origin portal proxy. Use the existing short-lived
+// preview ticket on each request and bind it to the native origin and exact asset.
+async function mobileAsset(request, env, key) {
+  if (request.method !== "GET" || !assetPath.test(key) || !key.endsWith(".js")) return response(404);
+  const origin = request.headers.get("Origin");
+  if (!["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"].includes(origin)) return response(403);
+  const ticket = /^Bearer ([\w-]+\.[\w-]+)$/.exec(request.headers.get("Authorization") ?? "")?.[1];
+  if (!ticket || !await permitted(env, ticket, origin, key)) return response(403);
+  const asset = await env.ARTIFACTS.get(key);
+  if (!asset) return response(404);
+  return response(200, asset.body, { "Content-Type": contentType(key) });
+}
+
 async function privateAsset(request, env, origin, path) {
   if (path === visible + "session") return session(request, env, origin);
   const key = path.slice(visible.length);
@@ -149,6 +162,8 @@ export default {
     }
     if (publicHost) {
       if (url.search) return response(404);
+      const mobilePrefix = "/private/mobile" + visible;
+      if (path.startsWith(mobilePrefix)) return mobileAsset(request, env, path.slice(mobilePrefix.length));
       const portals = [
         ["/private/beta", env.BETA_PORTAL_ORIGIN],
         ["/private/local", env.LOCAL_PORTAL_ORIGIN],
